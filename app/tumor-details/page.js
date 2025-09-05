@@ -23,7 +23,7 @@ function TumorCard({ id, title, imgSrc, onOpen, children }) {
           layoutId={`img-${id}`}
           src={imgSrc}
           alt={`${title} tumor`}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain"
           whileHover={{ scale: 1.03 }}
           transition={HOVER_TWEEN}
         />
@@ -88,7 +88,7 @@ function Modal({ data, onClose }) {
                 layoutId={`img-${data.id}`}
                 src={data.imgSrc}
                 alt={`${data.title} tumor`}
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain content-fit"
                 transition={SPRING_PANEL}
               />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
@@ -217,9 +217,7 @@ export default function TumorDetailsPage() {
           ))}
         </div>
 
-        <p className="text-xs text-zinc-500">
-          Educational content only — consult a qualified clinician for medical advice.
-        </p>
+        
       </div>
 
       <Modal data={openData} onClose={() => setOpenData(null)} />

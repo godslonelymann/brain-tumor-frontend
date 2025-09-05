@@ -204,16 +204,7 @@ function generatePDF({
     y += classSpecific.length * 8
   }
 
-  // Disclaimer
-  y += 20
-  doc.setFontSize(10)
-  doc.setTextColor(150)
-  doc.text(
-    'Note: This is an AI-based prediction. Please consult a medical specialist for confirmation.',
-    20,
-    y,
-    { maxWidth: 170 }
-  )
+
 
   // Save PDF
   doc.save('BrainTumorReport.pdf')
