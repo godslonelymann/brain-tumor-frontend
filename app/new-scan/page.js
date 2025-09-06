@@ -1,147 +1,144 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Upload } from 'lucide-react'
-
-const FASTAPI_URL = 'http://localhost:8888/infer' // direct call to your backend
+import Image from 'next/image'
 
 export default function NewScanPage() {
-  const router = useRouter()
   const [file, setFile] = useState(null)
-  const [previewUrl, setPreviewUrl] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [preview, setPreview] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const router = useRouter()
 
-  const onPickFile = useCallback((f) => {
-    if (!f) return
-    setFile(f)
-    setError('')
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-    setPreviewUrl(URL.createObjectURL(f))
-  }, [previewUrl])
-
-  const onInputChange = (e) => {
-    const f = e.target.files?.[0] || null
-    onPickFile(f)
+  const handleUpload = (e) => {
+    const selectedFile = e.target.files[0]
+    setFile(selectedFile)
+    if (selectedFile) {
+      setPreview(URL.createObjectURL(selectedFile))
+    }
   }
 
-  const onDrop = (e) => {
-    e.preventDefault()
-    onPickFile(e.dataTransfer?.files?.[0] || null)
-  }
-  const onDragOver = (e) => e.preventDefault()
+  const handleSubmit = async () => {
+    if (!file) {
+      alert('Please upload an MRI image before detecting.')
+      return
+    }
 
-  // File -> base64 (so /result can show the image without re-upload)
-  const toDataURL = (f) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
-      reader.onerror = reject
-      reader.readAsDataURL(f)
-    })
+    setLoading(true)
 
-  const onDetect = async () => {
-    if (!file) return alert('Please upload an MRI image first.')
-    setBusy(true)
-    setError('')
     try {
-      const form = new FormData()
-      form.append('file', file)
+      const formData = new FormData()
+      formData.append('file', file)
 
-      const res = await fetch(FASTAPI_URL, {
+      // 🔹 Call FastAPI backend
+      const res = await fetch('http://127.0.0.1:8888/infer', {
         method: 'POST',
-        body: form,
+        body: formData,
       })
 
       if (!res.ok) {
-        const msg = await res.text()
-        throw new Error(msg || 'Inference failed')
+        throw new Error('Failed to get prediction from backend')
       }
 
       const data = await res.json()
-      const img64 = await toDataURL(file)
 
-      // Save for /result page
+      // 🔹 Save results to sessionStorage
       sessionStorage.setItem('bt_result', JSON.stringify(data))
-      sessionStorage.setItem('bt_image', img64)
+      sessionStorage.setItem('bt_image', preview)
 
+      // 🔹 Redirect to result page
       router.push('/result')
-    } catch (e) {
-      setError(String(e.message || e))
+    } catch (err) {
+      console.error(err)
+      alert('Something went wrong while analyzing the scan.')
     } finally {
-      setBusy(false)
+      setLoading(false)
     }
   }
 
   return (
-    <section className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-      <h1 className="text-4xl font-bold mb-8">Brain tumor Detection Tool</h1>
-
-      <div className="w-full max-w-xl">
-        {/* Upload rectangle */}
-        <div
-          onDrop={onDrop}
-          onDragOver={onDragOver}
-          className="mx-auto w-full h-56 sm:h-64 bg-white border border-zinc-300 rounded-2xl flex flex-col items-center justify-center text-center hover:border-zinc-400 transition-colors"
-        >
-          <label className="block w-full h-full cursor-pointer flex flex-col items-center justify-center">
-            <div className="flex flex-col items-center gap-2 px-4">
-              <div className="w-12 h-12 flex items-center justify-center text-xl">
-                <Upload className='w-5 h-5 text-zinc-600'/>
-              </div>
-              <div className="text-sm text-zinc-600">
-                Drag & drop MRI (PNG/JPG) or click to choose
-              </div>
-            </div>
-            <input
-              type="file"
-              accept="image/png,image/jpeg"
-              onChange={onInputChange}
-              className="hidden"
-            />
-          </label>
-        </div>
-
-        {/* Preview */}
-        {previewUrl && (
-          <div className="mt-4 flex justify-center">
-            <img
-              src={previewUrl}
-              alt="MRI preview"
-              className="max-h-56 rounded-xl border border-zinc-200"
-            />
-          </div>
-        )}
-
-        {/* Actions */}
-        <div className="mt-5 flex justify-center gap-3">
-          <button
-            onClick={onDetect}
-            disabled={!file || busy}
-            className="px-5 py-2.5 rounded-xl bg-black text-white text-sm disabled:opacity-50"
-          >
-            {busy ? 'Detecting…' : 'Detect'}
-          </button>
-          {file && (
-            <button
-              disabled={busy}
-              onClick={() => {
-                setFile(null)
-                setError('')
-                if (previewUrl) URL.revokeObjectURL(previewUrl)
-                setPreviewUrl(null)
-              }}
-              className="px-4 py-2.5 rounded-xl border border-zinc-300 text-sm bg-white hover:bg-zinc-50 disabled:opacity-50"
-            >
-              Reset
-            </button>
-          )}
-        </div>
-
-        {/* Error */}
-        {error && <div className="mt-4 text-sm text-red-600">{error}</div>}
+    <section className="relative min-h-screen flex flex-col">
+      {/* Background Image */}
+      <div className="absolute inset-0">
+        <Image
+          src="/bg-new-scan.jpg" // 👈 replace with your background image in /public
+          alt="MRI Background"
+          fill
+          className="object-cover object-center"
+        />
+        {/* Black Overlay */}
+        <div className="absolute inset-0 bg-black/60" />
       </div>
+
+      {/* Main Content */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 py-16">
+        <div className="w-full max-w-3xl bg-white shadow-lg rounded-2xl p-10 border border-gray-200">
+          {/* Title */}
+          <div className="text-center mb-8">
+            <h2 className="text-3xl font-bold text-blue-900 mb-2">Upload MRI Scan</h2>
+            <p className="text-gray-600 text-lg">
+              Securely upload your brain MRI image and let our AI model analyze it for tumor detection.
+            </p>
+          </div>
+
+          {/* Upload Box */}
+          <div className="mb-6">
+            <label
+              htmlFor="fileUpload"
+              className={`block w-full rounded-xl border-2 border-dashed p-10 cursor-pointer text-center transition 
+                ${
+                  file
+                    ? 'border-blue-600 bg-blue-50'
+                    : 'border-blue-300 bg-gradient-to-br from-blue-50 to-white hover:from-blue-100'
+                }
+              `}
+            >
+              <div className="flex flex-col items-center justify-center space-y-4">
+                <p className="text-blue-900 font-semibold text-lg">
+                  {file ? 'File Selected!' : 'Drag & Drop or Click to Upload MRI'}
+                </p>
+                <p className="text-sm text-gray-500">Accepted formats: JPG, PNG</p>
+                {file && <p className="text-sm text-gray-700 mt-2">{file.name}</p>}
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUpload}
+                className="hidden"
+                id="fileUpload"
+              />
+            </label>
+          </div>
+
+          {/* Image Preview */}
+          {preview && (
+            <div className="flex justify-center mb-6">
+              <Image
+                src={preview}
+                alt="MRI Preview"
+                width={300}
+                height={300}
+                className="rounded-xl border-2 border-blue-200 shadow-md"
+              />
+            </div>
+          )}
+
+          {/* Detect Button */}
+          <button
+            onClick={handleSubmit}
+            disabled={loading}
+            className={`w-full py-3 rounded-lg text-lg font-medium shadow-md transition ${
+              loading
+                ? 'bg-gray-400 cursor-not-allowed text-white'
+                : 'bg-blue-700 hover:bg-blue-800 text-white'
+            }`}
+          >
+            {loading ? 'Analyzing...' : 'Detect Tumor'}
+          </button>
+        </div>
+      </main>
+
+     
     </section>
   )
 }
